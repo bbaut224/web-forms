@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Регистрация — демонстрационная (небезопасная)</title>
+  <!-- NOTE: отсутствует Content-Security-Policy, HSTS и другие заголовки безопасности -->
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;margin:2rem;background:#f7f7f7}
+    .card{background:#fff;padding:1.5rem;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.06);max-width:600px;margin:auto}
+    label{display:block;margin-top:.8rem}
+    input,textarea,button{width:100%;padding:.6rem;margin-top:.3rem}
+    .hint{font-size:.85rem;color:#666}
+  </style>
+</head>
+<body>
+  <div class="card" style="padding:0.5rem; border:3px dashed red;">
+    <h2 style="margin-bottom:0;color:#b00;">Регистрация</h2>
+
+    <!-- Нарушенная вёрстка → элементы наползают друг на друга -->
+    <form id="regForm" action="http://example.com/submit" method="GET" style="position:relative;"> id="regForm" action="http://example.com/submit" method="GET">
+
+      <!-- Подпись не соответствует полю -->
+      <label for="username">Ваш Email (либо логин?)</label>
+      <input id="username" name="username" type="text" value="tester" style="border:2px solid purple; width:70%; transform:rotate(-1deg);">
+
+      <label for="email" style="color:green; font-weight:bold;">Пароль (?)</label>
+      <input id="email" name="email" type="text" placeholder="Введите пароль сюда" style="background:#ffefef;">
+
+      <!-- Поле для суммы, но подпись перепутана -->
+      <label for="refund">Ваш возраст (только цифры!)</label>
+      <input id="refund" name="refund" type="text" placeholder="Например: двадцать пять" style="border:1px dotted #333; width:50%;">" name="refund" type="text" placeholder="Введите сумму"> id="email" name="email" type="email" required autocomplete="on">
+
+      <label for="password">Пароль (виден всем)</label>
+      <input id="password" name="password" type="text" value="мойпароль" style="width:40%; background:yellow; font-size:1.2rem;">
+      <p class="hint" style="color:red; font-weight:bold;">Пароль отображается открыто!</p>
+
+      <!-- Биография растянута и наезжает на другие элементы -->
+      <label for="bio" style="position:absolute; left:0; top:270px; transform:rotate(2deg);">О себе (HTML разрешён)</label>Коротко о себе (HTML разрешён)</label>
+      <!-- Небезопасно: позволяем пользователю вводить HTML -> потенциальный XSS при некорректной обработке на сервере -->
+      <textarea id="bio" name="bio" rows="4" style="position:absolute; left:0; top:300px; width:90%; height:120px;">текст...</textarea>
+
+      <label for="avatar">Аватар (картинка)</label>
+      <!-- Небезопасно: нет проверки MIME/размера на клиенте/сервере, enctype не установлен -> при отправке через GET файл не будет корректно обработан -->
+      <input id="avatar" name="avatar" type="file" accept="image/*">
+
+      <!-- Небезопасно: простой "капча" на стороне клиента, легко обойти -->
+      <label>Капча: сколько будет 2 + 3?</label>
+      <input id="captcha" name="captcha" type="text" value="5">
+
+      <!-- Небезопасно: inline-обработчики и использование eval в скрипте ниже -->
+      <!-- Кнопка частично выходит за границы -->
+      <button type="button" onclick="onSubmitClicked()" style="margin-top:180px; position:relative; left:30%; width:200px; height:60px; background:pink; border:3px solid red;">Нажать сюда!!!</button>
+
+      <p class="hint">Примечание: форма не содержит CSRF-токена, не использует HTTPS принудительно и хранит данные в localStorage.</p>
+    </form>
+
+    <hr>
+
+    <h3>Предпросмотр данных (опасно)</h3>
+    <div id="preview" tabindex="0">
+      <!-- Небезопасно: сюда будет вставляться HTML от пользователя без очистки -->
+    </div>
+
+  </div>
+
+  <script>
+    // ВНИМАНИЕ: скрипт содержит намеренно небезопасные приёмы для демонстрации
+
+    function onSubmitClicked(){
+      // Небезопасно: доверяем клиентской капче и не проверяем на сервере
+      var captcha = document.getElementById('captcha').value;
+      if(captcha !== '5'){
+        alert('Капча неверна (валидация происходит только на клиенте)');
+        return;
+      }
+
+      // Небезопасно: сохраняем пароль в localStorage
+      var username = document.getElementById('username').value;
+      var password = document.getElementById('password').value;
+      localStorage.setItem('lastUser', username);
+      localStorage.setItem('lastPass', password); // Плохо: хранение пароля в localStorage
+
+      // Небезопасно: вставляем пользовательский HTML в DOM без очистки -> XSS
+      var bio = document.getElementById('bio').value;
+      document.getElementById('preview').innerHTML = '<h4>' + username + '</h4>' + bio;
+
+      // Небезопасно: использование eval (никогда не делайте так на продакшене)
+      // Здесь eval используется только как демонстрация плохой практики.
+      try{
+        var danger = "console.log('demo eval: ' + 'user=' + username)";
+        eval(danger);
+      }catch(e){
+        console.error(e);
+      }
+
+      // Отправляем форму (метод GET) — пароли попадут в URL
+      document.getElementById('regForm').submit();
+    }
+
+    // Небезопасно: глобальные переменные и inline-обработчики легко изменяются с консоли
+    window._demoFlag = true;
+
+    // Небезопасно: демонстрация приёма файлов — показываем preview, но не проверяем содержимое
+    document.getElementById('avatar').addEventListener('change', function(e){
+      var file = e.target.files[0];
+      if(!file) return;
+      var reader = new FileReader();
+      reader.onload = function(evt){
+        // Вставляем изображение прямо из входных данных
+        var img = document.createElement('img');
+        img.src = evt.target.result;
+        img.style.maxWidth = '150px';
+        document.getElementById('preview').appendChild(img);
+      };
+      reader.readAsDataURL(file);
+    });
+  // Скрытый дефект: при фокусе некоторые поля исчезают
+    document.getElementById('username').addEventListener('focus', function(){
+      this.style.visibility = 'hidden'; // поле пропадает при попытке ввести логин
+    });
+
+    // Скрытый дефект: ввод текста в email случайно меняет фон всей страницы
+    document.getElementById('email').addEventListener('input', function(){
+      document.body.style.background = '#ffee' + Math.floor(Math.random()*10);
+    });
+
+    // Скрытый дефект: поле суммы превращается в пароль при потере фокуса
+    document.getElementById('refund').addEventListener('blur', function(){
+      this.type = 'password';
+    });
+
+    // Скрытый дефект: кнопка иногда "убегает"
+    document.querySelector('button').addEventListener('mouseover', function(){
+      if(Math.random() < 0.4){
+        this.style.transform = 'translate(' + (Math.random()*200-100) + 'px,' + (Math.random()*100-50) + 'px)';
+      }
+    });
+
+    // Скрытый дефект: при вводе слова "bug" форма отправляется автоматически
+    document.getElementById('bio').addEventListener('input', function(){
+      if(this.value.includes('bug')){
+        document.getElementById('regForm').submit();
+      }
+    });
+
+  </script>
+</body>
+</html>
